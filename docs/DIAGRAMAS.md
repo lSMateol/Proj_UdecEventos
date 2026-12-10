@@ -219,3 +219,226 @@ flowchart LR
     A --> UC9
     A --> UC10
 ```
+
+---
+
+## 5. Diagrama UML de Clases (`classDiagram`)
+
+```mermaid
+classDiagram
+    class Categoria {
+        <<enumeration>>
+        Cibercultura
+        Feria Campesina
+        Simposio
+        Internacional
+        Experiencias
+        Noticia
+        Novedad
+    }
+
+    class EstadoEvento {
+        <<enumeration>>
+        Activo
+        En Curso
+        Finalizado
+        Eliminado
+    }
+
+    class RolParticipante {
+        <<enumeration>>
+        Estudiante
+        Docente
+        Administrativo
+        Externo
+    }
+
+    class EstadoAsistencia {
+        <<enumeration>>
+        Inscrito
+        Confirmado
+        No asistio
+    }
+
+    class Administrador {
+        +int id
+        +string nombre_completo
+        +string usuario
+        +string correo
+        -string password_hash
+        +string estado
+        +datetime fecha_creacion
+    }
+
+    class AuditoriaIngreso {
+        +int id
+        +int admin_id
+        +string usuario_intento
+        +datetime fecha_hora_ingreso
+        +string ip_origen
+        +string estado_intento
+        +string observacion
+    }
+
+    class Evento {
+        +int id
+        +string titulo
+        +Categoria categoria
+        +date fecha_evento
+        +time hora_inicio
+        +time hora_fin
+        +string lugar_modalidad
+        +string ponentes
+        +int cupo_minimo
+        +int cupo_maximo
+        +string resumen
+        +string imagen_url
+        +EstadoEvento estado
+        +int admin_creador_id
+    }
+
+    class Participante {
+        +int id
+        +string identificacion
+        +string nombre_completo
+        +string programa_academico
+        +RolParticipante rol
+        +datetime fecha_registro
+    }
+
+    class InscripcionAsistencia {
+        +int id
+        +int evento_id
+        +int participante_id
+        +datetime fecha_inscripcion
+        +datetime fecha_confirmacion
+        +EstadoAsistencia estado_asistencia
+    }
+
+    class DatabaseConnection {
+        <<config/db.php>>
+        +getPDO() PDO
+        +jsonResponse(success, message, data, code) void
+        +initSession() void
+        +requireAdminSession() array
+        +evaluarVentanaConfirmacion(estado, fecha, hora) array
+        +getClientIp() string
+    }
+
+    class AuthController {
+        <<api/auth.php>>
+        +checkSession() void
+        +listAudit(estado, limit) void
+        +login(usuario, password) void
+        +logout() void
+    }
+
+    class EventoPublicoController {
+        <<api/eventos_publico.php>>
+        +getKpis() void
+        +listarEventos(tipo, categoria, q) void
+    }
+
+    class InscripcionController {
+        <<api/inscripciones.php>>
+        +inscribir(eventoId, datos) void
+        +confirmar(eventoId, identificacion) void
+    }
+
+    class AdminEventoController {
+        <<api/admin_eventos.php>>
+        +listar(estado, categoria, q) void
+        +crear(datos) void
+        +actualizar(id, datos) void
+        +eliminarLogico(id) void
+    }
+
+    class AdminPoblacionController {
+        <<api/admin_poblacion.php>>
+        +consultar(eventoId, estado, q) void
+        +actualizarAsistencia(inscripcionId, estado) void
+    }
+
+    class DashboardController {
+        <<api/admin_dashboard.php>>
+        +obtenerAnalitica(fechaInicio, fechaFin, categoria, eventoId, estado) void
+    }
+
+    Administrador "1" --> "0..*" AuditoriaIngreso : registra
+    Administrador "1" --> "0..*" Evento : crea
+    Evento "1" *-- "0..*" InscripcionAsistencia : contiene
+    Participante "1" --> "0..*" InscripcionAsistencia : realiza
+
+    AuthController ..> DatabaseConnection : usa
+    EventoPublicoController ..> DatabaseConnection : usa
+    InscripcionController ..> DatabaseConnection : usa
+    AdminEventoController ..> DatabaseConnection : usa
+    AdminPoblacionController ..> DatabaseConnection : usa
+    DashboardController ..> DatabaseConnection : usa
+```
+
+**Explicación técnica:** El diagrama modela las cinco entidades persistentes de `database/schema.sql` junto con sus enumeraciones de dominio (`Categoria`, `EstadoEvento`, `RolParticipante`, `EstadoAsistencia`) y la relación N:M resuelta mediante `InscripcionAsistencia`. En la capa de infraestructura y servicios, `DatabaseConnection` (`config/db.php`) centraliza la instancia PDO, el control de sesiones y `evaluarVentanaConfirmacion()`, siendo consumida por los seis controladores REST de `api/*.php`.
+
+---
+
+## 6. Diagrama UML de Actividades (`flowchart TD`)
+
+```mermaid
+flowchart TD
+    Start(["Inicio: Usuario ingresa al sistema"]) --> Portal["Portal Público (index.html)<br/>Consulta asíncrona fetch()"]
+    Portal --> DecisionAccion{"¿Qué acción realiza?"}
+
+    %% Rama A: Inscripción
+    DecisionAccion -->|"Rama A: Inscribirse"| SelEv["Seleccionar evento Activo o En Curso"]
+    SelEv --> CallSP["POST api/inscripciones.php -> sp_inscribir_participante"]
+    CallSP --> ValCupo{"¿Cupo disponible y<br/>no duplicado?"}
+    ValCupo -->|"Sí"| RegIns["Insertar en participantes e<br/>inscripciones_asistencia (Inscrito)"]
+    ValCupo -->|"No"| ErrIns["Retornar HTTP 400 / 409<br/>Mostrar alerta en UI"]
+    RegIns --> Fin(["Fin del flujo"])
+    ErrIns --> Fin
+
+    %% Rama B: Confirmación de Asistencia
+    DecisionAccion -->|"Rama B: Confirmar Asistencia"| ValWin["Validar ventana en America/Bogota:<br/>fecha_evento == hoy AND<br/>hora_inicio <= ahora <= hora_inicio + 20 min"]
+    ValWin -->|"Dentro de 20 min"| UpdConf["UPDATE inscripciones_asistencia<br/>SET estado_asistencia = 'Confirmado'"]
+    ValWin -->|"Fuera de tiempo"| BloqConf["Rechazar HTTP 400:<br/>Tiempo límite de 20 min finalizado"]
+    UpdConf --> Fin
+    BloqConf --> Fin
+
+    %% Rama C: Gestión Administrativa
+    DecisionAccion -->|"Rama C: Acceso Administrativo"| Login["POST api/auth.php (login)"]
+    Login --> Aud["INSERT INTO auditoria_ingresos<br/>(Exitoso / Fallido)"]
+    Aud --> ValAuth{"¿Sesión válida?"}
+    ValAuth -->|"No"| ErrAuth["HTTP 401/403 - Acceso denegado"]
+    ValAuth -->|"Sí"| Panel["Panel Administrativo (dashboard.html)"]
+    Panel --> AdminOps{"Módulo seleccionado"}
+    AdminOps -->|"CRUD Eventos"| CrudEv["Crear, editar o borrado lógico<br/>(estado = 'Eliminado')"]
+    AdminOps -->|"Población"| PobExp["Consultar asistentes y<br/>exportar a Excel / PDF"]
+    AdminOps -->|"Dashboard"| DashAnalit["Consultar KPIs y 4 gráficas Chart.js<br/>(excluye Noticia y Novedad)"]
+    CrudEv --> Fin
+    PobExp --> Fin
+    DashAnalit --> Fin
+    ErrAuth --> Fin
+```
+
+**Explicación técnica:** Este diagrama de actividades describe el comportamiento completo de extremo a extremo en sus tres flujos principales: inscripción transaccional con control de cupos en MySQL (Rama A), confirmación de asistencia sujeta a la ventana estricta de 20 minutos en zona horaria `America/Bogota` (Rama B) y gestión administrativa protegida por sesión PHP con auditoría obligatoria, borrado lógico, exportación y analítica sin publicaciones informativas (Rama C).
+
+---
+
+## 7. Diagrama UML de Colaboración / Comunicación (`flowchart LR` numerado)
+
+```mermaid
+flowchart LR
+    V([":Visitante"])
+    UI[" :InterfazPublica (public.js) "]
+    API[" :APIServidor (inscripciones.php) "]
+    PDO[" :ConexionPDO (db.php) "]
+    DB[(" :BaseDatosMySQL ")]
+
+    V -->|"1: solicitarInscripcion(datos)<br/>2: confirmarParticipacion(id, eventoId)"| UI
+    UI -->|"1.1: POST /api/inscripciones.php (JSON)<br/>2.1: POST action=confirmar"| API
+    API -->|"1.2: ejecutarSP_Inscribir(params)<br/>2.2: validarVentana20Minutos(America/Bogota)"| PDO
+    PDO -->|"1.3: validarCupoYGuardar()<br/>2.3: UPDATE estado='Confirmado'"| DB
+    DB -.->|"1.4: respuestaJSON(exito)<br/>2.4: confirmacionExitosa()"| API
+```
+
+**Explicación técnica:** El diagrama de comunicación representa la colaboración entre los cinco objetos participantes en el caso de uso crítico de inscripción y confirmación de asistencia. La numeración jerárquica (`1` a `1.4` para inscripción mediante `sp_inscribir_participante`, y `2` a `2.4` para confirmación dentro de los 20 minutos en `America/Bogota`) muestra la secuencia exacta de mensajes sobre los enlaces estructurales entre cliente, API PHP, capa PDO y MySQL.
