@@ -192,15 +192,27 @@
   }
 
   async function cargarKpisPublicos() {
+    const errEl = document.getElementById('kpiPublicError');
+    if (errEl) {
+      errEl.style.display = 'none';
+      errEl.textContent = '';
+    }
+
     try {
       const res = await fetch('api/eventos_publico.php?action=kpis');
       const json = await res.json();
-      if (!json.success || !json.data) return;
+      if (!json.success || !json.data) {
+        throw new Error(json.message || 'No fue posible obtener los indicadores.');
+      }
 
       const d = json.data;
       const indice = Math.min(100, Math.max(0, Number(d.indice_participacion || 0)));
 
       if (els.kpiPublicEventos) els.kpiPublicEventos.textContent = String(d.total_eventos ?? 0);
+      const evHint = document.getElementById('kpiPublicEventosHint');
+      if (evHint) {
+        evHint.textContent = `${Number(d.total_eventos_realizados ?? 0)} realizados · ${Number(d.total_eventos_activos ?? 0)} activos`;
+      }
       if (els.kpiPublicInscritos) els.kpiPublicInscritos.textContent = String(d.total_inscritos ?? 0);
       if (els.kpiPublicConfirmados) els.kpiPublicConfirmados.textContent = String(d.total_confirmados ?? 0);
       if (els.kpiPublicIndice) els.kpiPublicIndice.textContent = `${indice}%`;
@@ -211,7 +223,10 @@
         els.kpiPublicCategoriaSub.textContent = `${conf} ${conf === 1 ? 'asistente confirmado' : 'asistentes confirmados'}`;
       }
     } catch (err) {
-      // Mantiene valores actuales en caso de fallo transitorio
+      if (errEl) {
+        errEl.textContent = 'No fue posible cargar los indicadores de participación en este momento.';
+        errEl.style.display = 'block';
+      }
     }
   }
 

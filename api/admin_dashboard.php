@@ -100,7 +100,7 @@ $totalConfirmados = (int)($kpiRow['total_asistentes_confirmados'] ?? 0);
 $totalCupoMaximo = (int)($kpiRow['total_cupo_maximo'] ?? 0);
 $eventosCumplenMinimo = (int)($kpiRow['eventos_cumplen_minimo'] ?? 0);
 
-$tasaAsistencia = $totalInscritos > 0 ? round(($totalConfirmados * 100) / $totalInscritos, 1) : 0.0;
+$tasaAsistencia = $totalInscritos > 0 ? round(($totalConfirmados * 100) / $totalInscritos, 2) : 0.0;
 $tasaAusentismo = $totalInscritos > 0 ? round(100 - $tasaAsistencia, 1) : 0.0;
 $promedioAsistentes = $totalEventos > 0 ? round($totalConfirmados / $totalEventos, 1) : 0.0;
 $tasaOcupacionCupos = $totalCupoMaximo > 0 ? round(($totalInscritos * 100) / $totalCupoMaximo, 1) : 0.0;

@@ -19,6 +19,8 @@ if ($action === 'kpis') {
     $resumen = $pdo->query(
         "SELECT
             COUNT(DISTINCT e.id) AS total_eventos,
+            COUNT(DISTINCT CASE WHEN e.estado = 'Finalizado' THEN e.id END) AS total_eventos_realizados,
+            COUNT(DISTINCT CASE WHEN e.estado IN ('Activo', 'En Curso') THEN e.id END) AS total_eventos_activos,
             COUNT(ia.id) AS total_inscritos,
             COALESCE(SUM(CASE WHEN ia.estado_asistencia = 'Confirmado' THEN 1 ELSE 0 END), 0) AS total_confirmados
          FROM eventos e
@@ -28,10 +30,12 @@ if ($action === 'kpis') {
     )->fetch();
 
     $totalEventos = (int)($resumen['total_eventos'] ?? 0);
+    $totalRealizados = (int)($resumen['total_eventos_realizados'] ?? 0);
+    $totalActivos = (int)($resumen['total_eventos_activos'] ?? 0);
     $totalInscritos = (int)($resumen['total_inscritos'] ?? 0);
     $totalConfirmados = (int)($resumen['total_confirmados'] ?? 0);
     $indiceParticipacion = $totalInscritos > 0
-        ? round(($totalConfirmados / $totalInscritos) * 100, 1)
+        ? round(($totalConfirmados / $totalInscritos) * 100, 2)
         : 0.0;
 
     $topCatRow = $pdo->query(
@@ -48,6 +52,8 @@ if ($action === 'kpis') {
 
     jsonResponse(true, 'Indicadores públicos obtenidos correctamente.', [
         'total_eventos'             => $totalEventos,
+        'total_eventos_realizados'  => $totalRealizados,
+        'total_eventos_activos'     => $totalActivos,
         'total_inscritos'           => $totalInscritos,
         'total_confirmados'         => $totalConfirmados,
         'indice_participacion'      => $indiceParticipacion,

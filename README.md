@@ -21,7 +21,7 @@ Sistema web full-stack para la difusión, inscripción, confirmación de asisten
 | **Frontend** | HTML5, CSS3 (diseño institucional UDEC responsive), JavaScript Vanilla (ES6+, `fetch` API) |
 | **Visualización y Exportación** | Chart.js 4.4.3, SheetJS (XLSX), jsPDF |
 | **Backend** | PHP 8+ (API REST JSON, `strict_types=1`, sesiones HTTP-only, zona horaria `America/Bogota`) |
-| **Base de Datos** | MySQL 8.0+ / MariaDB 10.4+ (PDO con consultas preparadas, vistas SQL y procedimientos almacenados) |
+| **Base de Datos** | MySQL 8.0+ (PDO con consultas preparadas, vistas SQL y procedimientos almacenados) |
 
 ---
 
