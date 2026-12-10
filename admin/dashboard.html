@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel Administrativo | Eventos Ingeniería UDEC</title>
+  <link rel="stylesheet" href="../assets/css/styles.css">
+  <!-- Librerías CDN obligatorias -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+
+  <div class="admin-layout">
+    <!-- Menú Lateral -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <img src="../assets/img/logoucundi.png" alt="Logo UDEC">
+        <div>
+          <strong>Facultad Ingeniería</strong>
+          <span>Panel Administrativo</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Secciones administrativas">
+        <button type="button" class="sidebar-btn active" data-section="dashboard">
+          Dashboard Analítico
+        </button>
+        <button type="button" class="sidebar-btn" data-section="eventos">
+          Gestión de Eventos
+        </button>
+        <button type="button" class="sidebar-btn" data-section="poblacion">
+          Población Asistente
+        </button>
+        <button type="button" class="sidebar-btn" data-section="auditoria">
+          Auditoría de Ingresos
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="../index.html" class="btn btn-outline-light btn-sm">Ver Portal Público</a>
+        <button type="button" class="btn btn-yellow btn-sm" id="btnLogout">Cerrar Sesión</button>
+      </div>
+    </aside>
+
+    <!-- Área Principal -->
+    <div class="admin-main">
+      <header class="admin-topbar">
+        <div>
+          <h2 id="topbarTitle" style="font-size:1.2rem; color:var(--udec-green); font-weight:800;">Dashboard Analítico de Eventos</h2>
+          <span id="adminUserInfo" style="font-size:0.83rem; color:var(--text-muted);">Verificando sesión...</span>
+        </div>
+      </header>
+
+      <div class="admin-content">
+
+        <!-- 1. DASHBOARD ANALÍTICO -->
+        <section class="admin-panel active" id="panel-dashboard">
+          <div class="card-box">
+            <div class="quick-filter-bar" id="dashQuickFilters">
+              <span class="quick-filter-label">Rango rápido:</span>
+              <button type="button" class="pill-btn" data-range="15">Últimos 15 días</button>
+              <button type="button" class="pill-btn" data-range="30">Últimos 30 días</button>
+              <button type="button" class="pill-btn" data-range="90">Últimos 3 meses</button>
+              <button type="button" class="pill-btn active" data-range="all">Todos (Histórico)</button>
+            </div>
+            <div class="toolbar">
+              <div class="toolbar-group">
+                <div class="form-group">
+                  <label for="dashFechaInicio">Fecha Inicio</label>
+                  <input type="date" class="form-control" id="dashFechaInicio">
+                </div>
+                <div class="form-group">
+                  <label for="dashFechaFin">Fecha Fin</label>
+                  <input type="date" class="form-control" id="dashFechaFin">
+                </div>
+                <div class="form-group">
+                  <label for="dashCategoria">Categoría</label>
+                  <select class="form-control" id="dashCategoria">
+                    <option value="Todos">Todas las categorías</option>
+                    <option value="Cibercultura">Cibercultura</option>
+                    <option value="Feria Campesina">Feria Campesina</option>
+                    <option value="Simposio">Simposio</option>
+                    <option value="Internacional">Internacional</option>
+                    <option value="Experiencias">Experiencias</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="dashEvento">Evento Específico</label>
+                  <select class="form-control" id="dashEvento">
+                    <option value="0">Todos los eventos</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="dashEstado">Estado</label>
+                  <select class="form-control" id="dashEstado">
+                    <option value="Todos">Todos</option>
+                    <option value="Activo">Activo</option>
+                    <option value="En Curso">En Curso</option>
+                    <option value="Finalizado">Finalizado</option>
+                  </select>
+                </div>
+              </div>
+              <div class="toolbar-group">
+                <button type="button" class="btn btn-primary btn-sm" id="btnFiltrarDashboard">Aplicar Filtros</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnLimpiarDashboard">Limpiar</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span>Eventos Realizados</span>
+              <strong id="kpiRealizados">0</strong>
+            </div>
+            <div class="kpi-card accent">
+              <span>Eventos Activos / En Curso</span>
+              <strong id="kpiActivos">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span>Población Inscrita</span>
+              <strong id="kpiInscritos">0</strong>
+            </div>
+            <div class="kpi-card accent">
+              <span>Asistentes Confirmados</span>
+              <strong id="kpiConfirmados">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span>Tasa Global Asistencia</span>
+              <strong id="kpiTasa">0%</strong>
+            </div>
+            <div class="kpi-card accent">
+              <span>Promedio Asistentes / Evento</span>
+              <strong id="kpiPromedio">0</strong>
+            </div>
+          </div>
+
+          <div class="kpi-grid kpi-grid-compact">
+            <div class="kpi-card">
+              <span>Tasa de Ocupación de Cupos</span>
+              <strong id="kpiOcupacion">0%</strong>
+            </div>
+            <div class="kpi-card accent">
+              <span>Cumplimiento de Cupo Mínimo</span>
+              <strong id="kpiCumplimientoMinimo">0 / 0 (0%)</strong>
+            </div>
+            <div class="kpi-card">
+              <span>Tasa de Ausentismo</span>
+              <strong id="kpiAusentismo">0%</strong>
+            </div>
+          </div>
+
+          <div class="charts-grid">
+            <div class="card-box">
+              <h3>Inscritos vs. Confirmados vs. No Asistieron por Categoría</h3>
+              <div class="chart-wrap">
+                <canvas id="chartCategoria"></canvas>
+              </div>
+            </div>
+
+            <div class="card-box">
+              <h3>Distribución de Asistentes por Rol</h3>
+              <div class="chart-wrap">
+                <canvas id="chartRol"></canvas>
+              </div>
+            </div>
+
+            <div class="card-box">
+              <h3>Top Programas Académicos (Asistentes Confirmados)</h3>
+              <div class="chart-wrap">
+                <canvas id="chartPrograma"></canvas>
+              </div>
+            </div>
+
+            <div class="card-box">
+              <h3>Tendencia de Participación en el Tiempo</h3>
+              <div class="chart-wrap">
+                <canvas id="chartTendencia"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-box">
+            <h3 style="margin-bottom:0.85rem; color:var(--udec-green);">Top Eventos por Efectividad</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Evento</th>
+                    <th>Categoría</th>
+                    <th>Cupo Máx.</th>
+                    <th>Inscritos</th>
+                    <th>Confirmados</th>
+                    <th>No Asistieron</th>
+                    <th>% Ocupación</th>
+                    <th>Meta Cupo Mínimo</th>
+                  </tr>
+                </thead>
+                <tbody id="tablaTopEventosBody">
+                  <tr><td colspan="8" class="empty-state">Cargando resumen de rendimiento...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. GESTIÓN DE EVENTOS (CRUD) -->
+        <section class="admin-panel" id="panel-eventos">
+          <div class="card-box">
+            <div class="toolbar">
+              <div class="toolbar-group">
+                <select class="form-control" id="filtroEvEstado" style="width:auto;">
+                  <option value="Todos">Activos, En Curso y Finalizados</option>
+                  <option value="Activo">Activo</option>
+                  <option value="En Curso">En Curso</option>
+                  <option value="Finalizado">Finalizado</option>
+                  <option value="Eliminado">Eliminados (Histórico)</option>
+                </select>
+                <select class="form-control" id="filtroEvCategoria" style="width:auto;">
+                  <option value="Todos">Todas las categorías</option>
+                  <option value="Cibercultura">Cibercultura</option>
+                  <option value="Feria Campesina">Feria Campesina</option>
+                  <option value="Simposio">Simposio</option>
+                  <option value="Internacional">Internacional</option>
+                  <option value="Experiencias">Experiencias</option>
+                  <option value="Noticia">Noticia</option>
+                  <option value="Novedad">Novedad</option>
+                </select>
+                <input type="search" class="form-control" id="filtroEvBuscar" placeholder="Buscar evento..." style="width:220px;">
+              </div>
+              <button type="button" class="btn btn-primary" id="btnNuevoEvento">+ Nuevo Evento</button>
+            </div>
+          </div>
+
+          <div class="card-box">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Evento</th>
+                    <th>Categoría</th>
+                    <th>Fecha y Horario</th>
+                    <th>Cupos (Ins / Conf / Máx)</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyEventos">
+                  <tr><td colspan="6">Cargando eventos...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. POBLACIÓN ASISTENTE POR EVENTO -->
+        <section class="admin-panel" id="panel-poblacion">
+          <div class="card-box">
+            <div class="toolbar">
+              <div class="toolbar-group">
+                <select class="form-control" id="pobEventoSelect" style="min-width:260px;">
+                  <option value="0">Todos los eventos</option>
+                </select>
+                <select class="form-control" id="pobEstadoSelect" style="width:auto;">
+                  <option value="">Todos los estados</option>
+                  <option value="Inscrito">Inscrito</option>
+                  <option value="Confirmado">Confirmado</option>
+                  <option value="No asistió">No asistió</option>
+                </select>
+                <input type="search" class="form-control" id="pobBuscar" placeholder="Buscar participante..." style="width:210px;">
+              </div>
+              <div class="toolbar-group">
+                <button type="button" class="btn btn-primary btn-sm" id="btnExportExcel">Exportar Excel (.xlsx)</button>
+                <button type="button" class="btn btn-yellow btn-sm" id="btnExportPdf">Exportar PDF</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-box">
+            <div class="table-wrap">
+              <table class="data-table" id="tablaPoblacion">
+                <thead>
+                  <tr>
+                    <th>Identificación</th>
+                    <th>Nombres completos</th>
+                    <th>Programa académico</th>
+                    <th>Rol</th>
+                    <th>Evento</th>
+                    <th>Estado</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyPoblacion">
+                  <tr><td colspan="6">Cargando población asistente...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. AUDITORÍA DE INGRESOS -->
+        <section class="admin-panel" id="panel-auditoria">
+          <div class="card-box">
+            <div class="toolbar">
+              <div class="toolbar-group">
+                <select class="form-control" id="auditoriaFiltroEstado" style="width:auto;">
+                  <option value="">Todos los intentos</option>
+                  <option value="Exitoso">Exitosos</option>
+                  <option value="Fallido">Fallidos</option>
+                </select>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" id="btnRecargarAuditoria">Actualizar</button>
+            </div>
+          </div>
+
+          <div class="card-box">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Fecha y Hora</th>
+                    <th>Usuario Intentado</th>
+                    <th>Administrador</th>
+                    <th>IP Origen</th>
+                    <th>Estado</th>
+                    <th>Observación</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyAuditoria">
+                  <tr><td colspan="6">Cargando registros de auditoría...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Crear / Editar Evento -->
+  <div class="modal-backdrop" id="modalEvento" role="dialog" aria-modal="true" aria-labelledby="tituloModalEvento">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="tituloModalEvento">Nuevo Evento Académico</h3>
+        <button type="button" class="modal-close" data-close="modalEvento">&times;</button>
+      </div>
+      <form id="formEvento">
+        <div class="modal-body form-grid">
+          <input type="hidden" id="evId">
+
+          <div class="form-group">
+            <label for="evTitulo">Título del Evento *</label>
+            <input type="text" class="form-control" id="evTitulo" required maxlength="200">
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="evCategoria">Categoría *</label>
+              <select class="form-control" id="evCategoria" required>
+                <option value="Cibercultura">Cibercultura</option>
+                <option value="Feria Campesina">Feria Campesina</option>
+                <option value="Simposio">Simposio</option>
+                <option value="Internacional">Internacional</option>
+                <option value="Experiencias">Experiencias</option>
+                <option value="Noticia">Noticia</option>
+                <option value="Novedad">Novedad</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="evEstado">Estado *</label>
+              <select class="form-control" id="evEstado" required>
+                <option value="Activo">Activo</option>
+                <option value="En Curso">En Curso</option>
+                <option value="Finalizado">Finalizado</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="evFecha">Fecha del Evento *</label>
+              <input type="date" class="form-control" id="evFecha" required>
+            </div>
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="evHoraInicio">Hora Inicio *</label>
+                <input type="time" class="form-control" id="evHoraInicio" required>
+              </div>
+              <div class="form-group">
+                <label for="evHoraFin">Hora Fin *</label>
+                <input type="time" class="form-control" id="evHoraFin" required>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="evLugar">Lugar / Modalidad *</label>
+              <input type="text" class="form-control" id="evLugar" required maxlength="180" placeholder="Auditorio / Híbrido / Virtual">
+            </div>
+            <div class="form-group">
+              <label for="evPonentes">Ponentes / Organizadores *</label>
+              <input type="text" class="form-control" id="evPonentes" required maxlength="255">
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="evCupoMin">Cupo Mínimo *</label>
+              <input type="number" class="form-control" id="evCupoMin" min="1" value="10" required>
+            </div>
+            <div class="form-group">
+              <label for="evCupoMax">Cupo Máximo *</label>
+              <input type="number" class="form-control" id="evCupoMax" min="1" value="100" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="evResumen">Resumen / Descripción *</label>
+            <textarea class="form-control" id="evResumen" rows="3" required></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalEvento">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btnGuardarEvento">Guardar Evento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="../assets/js/admin.js"></script>
+</body>
+</html>

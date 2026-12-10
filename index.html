@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eventos Académicos | Facultad de Ingeniería - Universidad de Cundinamarca</title>
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+
+  <div class="top-strip">
+    <div class="container">
+      <span>Universidad de Cundinamarca · Facultad de Ingeniería · Generación Siglo 21</span>
+      <span>Sede Fusagasugá · Extensiones Chía, Facatativá, Soacha, Ubaté y Zipaquirá</span>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="container nav-wrapper">
+      <a href="#inicio" class="brand">
+        <img src="assets/img/logoucundi.png" alt="Logo Universidad de Cundinamarca">
+        <div class="brand-text">
+          <strong>Facultad de Ingeniería</strong>
+          <span>Micrositio de Eventos Académicos</span>
+        </div>
+      </a>
+
+      <button class="nav-toggle" id="navToggle" aria-label="Abrir menú">&#9776;</button>
+
+      <ul class="nav-links" id="navLinks">
+        <li><a href="#inicio">Inicio</a></li>
+        <li><a href="#eventos">Eventos</a></li>
+        <li><a href="#indicadores">Participación</a></li>
+        <li><a href="#noticias">Noticias</a></li>
+        <li><a href="#novedades">Novedades</a></li>
+        <li><a href="#ayuda">Centro de Ayuda</a></li>
+      </ul>
+
+      <div class="nav-actions">
+        <a href="admin/login.html" class="btn-admin-link">Acceso Administrativo</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Principal -->
+    <section class="hero" id="inicio">
+      <div class="container hero-grid">
+        <div>
+          <span class="hero-badge">Facultad de Ingeniería · UDEC</span>
+          <h1>Gestión Interactiva de Eventos Académicos</h1>
+          <p>
+            Explora simposios, jornadas de cibercultura, ferias campesinas, encuentros internacionales y
+            experiencias de investigación. Inscríbete en línea y confirma tu participación en tiempo real.
+          </p>
+          <div class="hero-actions">
+            <button type="button" class="btn btn-yellow active" id="btnEventosActuales">
+              Eventos Actuales
+            </button>
+            <button type="button" class="btn btn-outline-light" id="btnEventosPasados">
+              Eventos Pasados
+            </button>
+          </div>
+        </div>
+
+        <aside class="hero-card" aria-label="Resumen de actividad">
+          <h3>Panorama en Tiempo Real</h3>
+          <div class="hero-stats">
+            <div class="hero-stat-item">
+              <strong id="heroTotalEventos">0</strong>
+              <span>Eventos visibles</span>
+            </div>
+            <div class="hero-stat-item">
+              <strong id="heroEnCurso">0</strong>
+              <span>En curso ahora</span>
+            </div>
+            <div class="hero-stat-item">
+              <strong id="heroCuposDisponibles">0</strong>
+              <span>Cupos disponibles</span>
+            </div>
+            <div class="hero-stat-item">
+              <strong id="heroTotalInscritos">0</strong>
+              <span>Inscritos totales</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Catálogo Interactivo de Eventos -->
+    <section class="section" id="eventos">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2 id="tituloSeccionEventos">Eventos Actuales y Próximos</h2>
+            <p id="subtituloSeccionEventos">Filtra por línea temática o busca por ponente, lugar o palabra clave.</p>
+          </div>
+        </div>
+
+        <div class="filters-bar">
+          <div class="category-pills" id="categoryPills" role="tablist" aria-label="Categorías de eventos">
+            <button type="button" class="pill-btn active" data-cat="Todos">Todos</button>
+            <button type="button" class="pill-btn" data-cat="Cibercultura">Cibercultura</button>
+            <button type="button" class="pill-btn" data-cat="Feria Campesina">Feria Campesina</button>
+            <button type="button" class="pill-btn" data-cat="Simposio">Simposio</button>
+            <button type="button" class="pill-btn" data-cat="Internacional">Internacional</button>
+            <button type="button" class="pill-btn" data-cat="Experiencias">Experiencias</button>
+          </div>
+
+          <div class="search-box">
+            <input type="search" id="searchInput" placeholder="Buscar evento, ponente o sede...">
+          </div>
+        </div>
+
+        <div class="events-grid" id="eventsGrid">
+          <div class="empty-state">Cargando programación académica...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Índice de Participación Académica (KPIs) -->
+    <section class="section section-alt" id="indicadores">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2>Índice de Participación Académica</h2>
+            <p>Indicadores en tiempo real de cobertura, asistencia efectiva y líneas temáticas de la Facultad de Ingeniería.</p>
+          </div>
+        </div>
+
+        <div class="public-kpi-grid" id="publicKpiGrid">
+          <article class="public-kpi-card">
+            <span class="public-kpi-label">Eventos Realizados y Activos</span>
+            <strong class="public-kpi-value" id="kpiPublicEventos">0</strong>
+            <small class="public-kpi-hint">Actividades académicas registradas</small>
+          </article>
+
+          <article class="public-kpi-card">
+            <span class="public-kpi-label">Comunidad Participante</span>
+            <strong class="public-kpi-value" id="kpiPublicInscritos">0</strong>
+            <small class="public-kpi-hint">Inscripciones históricas acumuladas</small>
+          </article>
+
+          <article class="public-kpi-card">
+            <span class="public-kpi-label">Asistencia Efectiva Confirmada</span>
+            <strong class="public-kpi-value" id="kpiPublicConfirmados">0</strong>
+            <small class="public-kpi-hint">Participaciones validadas en evento</small>
+          </article>
+
+          <article class="public-kpi-card public-kpi-card-highlight">
+            <span class="public-kpi-label">Índice de Participación (%)</span>
+            <strong class="public-kpi-value" id="kpiPublicIndice">0%</strong>
+            <div class="kpi-progress-track" aria-label="Porcentaje de participación efectiva">
+              <div class="kpi-progress-fill" id="kpiPublicIndiceBar" style="width: 0%"></div>
+            </div>
+            <small class="public-kpi-hint">Confirmados frente al total de inscritos</small>
+          </article>
+
+          <article class="public-kpi-card">
+            <span class="public-kpi-label">Categoría con Mayor Participación</span>
+            <strong class="public-kpi-value public-kpi-text" id="kpiPublicCategoriaTop">-</strong>
+            <small class="public-kpi-hint" id="kpiPublicCategoriaSub">0 asistentes confirmados</small>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Noticias -->
+    <section class="section" id="noticias">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <span class="section-eyebrow eyebrow-noticia">Comunicación Institucional</span>
+            <h2>Noticias de la Facultad de Ingeniería</h2>
+            <p>Acreditación, convocatorias de semilleros, apertura de laboratorios y logros académicos vigentes.</p>
+          </div>
+        </div>
+        <div class="news-grid" id="noticiasGrid">
+          <div class="empty-state">Cargando noticias...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Novedades -->
+    <section class="section section-alt" id="novedades">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <span class="section-eyebrow eyebrow-novedad">Actualidad y Plataforma</span>
+            <h2>Novedades y Actualizaciones Académicas</h2>
+            <p>Calendarios académicos, convenios de movilidad, repositorio de proyectos y mejoras del micrositio.</p>
+          </div>
+        </div>
+        <div class="news-grid" id="novedadesGrid">
+          <div class="empty-state">Cargando novedades...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Centro de Ayuda (FAQ) -->
+    <section class="section" id="ayuda">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2>Centro de Ayuda (Preguntas Frecuentes)</h2>
+            <p>Resuelve dudas sobre inscripciones, confirmación de asistencia y participación.</p>
+          </div>
+        </div>
+
+        <div class="faq-list" id="faqList">
+          <article class="faq-item open">
+            <button type="button" class="faq-question">
+              ¿Cómo me inscribo a un evento académico?
+              <span>+</span>
+            </button>
+            <div class="faq-answer">
+              Ubica el evento de tu interés en estado <strong>Activo</strong> o <strong>En Curso</strong>, haz clic en
+              <strong>"Inscribirme"</strong> e ingresa tu identificación (cédula, código estudiantil o correo institucional),
+              nombre completo, programa académico y rol. El sistema valida los cupos automáticamente.
+            </div>
+          </article>
+
+          <article class="faq-item">
+            <button type="button" class="faq-question">
+              ¿Cuándo y cómo confirmo mi participación?
+              <span>+</span>
+            </button>
+            <div class="faq-answer">
+              El botón <strong>"Confirmar Participación"</strong> se habilita automáticamente el día del evento únicamente
+              durante los <strong>primeros 20 minutos</strong> a partir de la hora de inicio programada. Ingresa tu
+              número de identificación con el que te inscribiste para validar tu asistencia dentro de ese tiempo límite.
+            </div>
+          </article>
+
+          <article class="faq-item">
+            <button type="button" class="faq-question">
+              ¿Pueden participar personas externas a la Universidad de Cundinamarca?
+              <span>+</span>
+            </button>
+            <div class="faq-answer">
+              Sí. En el formulario de inscripción puedes seleccionar el rol <strong>Externo</strong> e indicar tu institución,
+              empresa u organización en el campo de Programa Académico / Dependencia.
+            </div>
+          </article>
+
+          <article class="faq-item">
+            <button type="button" class="faq-question">
+              ¿Qué sucede si un evento alcanza su cupo máximo?
+              <span>+</span>
+            </button>
+            <div class="faq-answer">
+              El procedimiento de inscripción controla en tiempo real la disponibilidad de cupos. Si el evento alcanzó el
+              máximo permitido, la inscripción se cierra automáticamente para garantizar la calidad y logística del espacio.
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <strong>Universidad de Cundinamarca - Facultad de Ingeniería</strong>
+        <p>Micrositio de Gestión Interactiva de Eventos Académicos · Todos los derechos reservados.</p>
+      </div>
+      <div>
+        <a href="admin/login.html" style="color: var(--udec-yellow); font-weight: 700;">Panel Administrativo</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal Inscripción -->
+  <div class="modal-backdrop" id="modalInscripcion" role="dialog" aria-modal="true" aria-labelledby="tituloModalInscripcion">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="tituloModalInscripcion">Inscripción al Evento</h3>
+        <button type="button" class="modal-close" data-close="modalInscripcion" aria-label="Cerrar">&times;</button>
+      </div>
+      <form id="formInscripcion">
+        <div class="modal-body form-grid">
+          <input type="hidden" id="insEventoId" name="evento_id">
+          <p id="insEventoNombre" style="font-weight:700; color: var(--udec-green); font-size:0.95rem;"></p>
+
+          <div class="form-group">
+            <label for="insIdentificacion">Identificación (Cédula, Código o Correo) *</label>
+            <input type="text" class="form-control" id="insIdentificacion" name="identificacion" required maxlength="80" placeholder="Ej. 1069754321">
+          </div>
+
+          <div class="form-group">
+            <label for="insNombre">Nombre Completo *</label>
+            <input type="text" class="form-control" id="insNombre" name="nombre_completo" required maxlength="150" placeholder="Ej. Camila Andrea Torres">
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="insPrograma">Programa Académico / Dependencia *</label>
+              <input type="text" class="form-control" id="insPrograma" name="programa_academico" required maxlength="150" placeholder="Ej. Ingeniería de Sistemas">
+            </div>
+
+            <div class="form-group">
+              <label for="insRol">Rol *</label>
+              <select class="form-control" id="insRol" name="rol" required>
+                <option value="">Seleccione...</option>
+                <option value="Estudiante">Estudiante</option>
+                <option value="Docente">Docente</option>
+                <option value="Administrativo">Administrativo</option>
+                <option value="Externo">Externo</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalInscripcion">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitInscripcion">Registrar Inscripción</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Confirmar Participación -->
+  <div class="modal-backdrop" id="modalConfirmar" role="dialog" aria-modal="true" aria-labelledby="tituloModalConfirmar">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="tituloModalConfirmar">Confirmar Participación</h3>
+        <button type="button" class="modal-close" data-close="modalConfirmar" aria-label="Cerrar">&times;</button>
+      </div>
+      <form id="formConfirmar">
+        <div class="modal-body form-grid">
+          <input type="hidden" id="confEventoId" name="evento_id">
+          <p id="confEventoNombre" style="font-weight:700; color: var(--udec-green); font-size:0.95rem;"></p>
+          <p style="font-size:0.86rem; color: var(--text-muted);">
+            Ingresa el número de identificación o correo con el que te inscribiste para validar tu asistencia al evento en curso.
+          </p>
+          <div class="form-group">
+            <label for="confIdentificacion">Identificación *</label>
+            <input type="text" class="form-control" id="confIdentificacion" name="identificacion" required maxlength="80" placeholder="Ej. 1069754321">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalConfirmar">Cancelar</button>
+          <button type="submit" class="btn btn-yellow" id="btnSubmitConfirmar">Confirmar Asistencia</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Detalle Noticia / Novedad -->
+  <div class="modal-backdrop" id="modalDetallePublicacion" role="dialog" aria-modal="true" aria-labelledby="detalleTitulo">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="detalleTitulo">Detalle de Publicación</h3>
+        <button type="button" class="modal-close" data-close="modalDetallePublicacion" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center; margin-bottom:0.85rem;">
+          <span class="badge badge-activo" id="detalleCategoria">Noticia</span>
+          <span style="font-size:0.85rem; color:var(--text-muted); font-weight:600;" id="detalleFecha"></span>
+        </div>
+        <p id="detalleResumen" style="font-size:0.96rem; line-height:1.65; color:var(--text-main); margin-bottom:1rem;"></p>
+        <div style="background:var(--bg-page); border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:0.9rem; font-size:0.86rem; color:var(--text-muted); display:grid; gap:0.4rem;">
+          <div><strong>Dependencia / Responsable:</strong> <span id="detalleResponsable"></span></div>
+          <div><strong>Ubicación / Canal:</strong> <span id="detalleLugar"></span></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close="modalDetallePublicacion">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="assets/js/public.js"></script>
+</body>
+</html>
