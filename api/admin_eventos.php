@@ -32,30 +32,43 @@ if ($method === 'GET') {
     $params = [];
 
     if ($estado !== '' && $estado !== 'Todos' && in_array($estado, $estadosValidos, true)) {
-        $where[] = 'estado = :estado';
+        $where[] = 'e.estado = :estado';
         $params[':estado'] = $estado;
     } else {
-        $where[] = "estado <> 'Eliminado'";
+        $where[] = "e.estado <> 'Eliminado'";
     }
 
     if ($categoria !== '' && $categoria !== 'Todos' && in_array($categoria, $categoriasValidas, true)) {
-        $where[] = 'categoria = :categoria';
+        $where[] = 'e.categoria = :categoria';
         $params[':categoria'] = $categoria;
     }
 
     if ($q !== '') {
-        $where[] = '(titulo LIKE :q1 OR ponentes LIKE :q2 OR lugar_modalidad LIKE :q3)';
+        $where[] = '(e.titulo LIKE :q1 OR e.ponentes LIKE :q2 OR e.lugar_modalidad LIKE :q3)';
         $like = '%' . $q . '%';
         $params[':q1'] = $like;
         $params[':q2'] = $like;
         $params[':q3'] = $like;
     }
 
-    $sql = 'SELECT * FROM vw_resumen_eventos';
+    $sql = 'SELECT e.id AS evento_id, e.titulo, e.categoria, e.fecha_evento, e.hora_inicio, e.hora_fin,
+                   e.lugar_modalidad, e.ponentes, e.cupo_minimo, e.cupo_maximo, e.resumen,
+                   e.imagen_url, e.estado, e.fecha_creacion,
+                   COUNT(ia.id) AS total_inscritos,
+                   COALESCE(SUM(CASE WHEN ia.estado_asistencia = "Confirmado" THEN 1 ELSE 0 END), 0) AS total_confirmados,
+                   COALESCE(SUM(CASE WHEN ia.estado_asistencia = "No asistió" THEN 1 ELSE 0 END), 0) AS total_no_asistio,
+                   GREATEST(0, CAST(e.cupo_maximo AS SIGNED) - COUNT(ia.id)) AS cupos_disponibles,
+                   ROUND(COALESCE((SUM(CASE WHEN ia.estado_asistencia = "Confirmado" THEN 1 ELSE 0 END) * 100.0) / NULLIF(COUNT(ia.id), 0), 0), 2) AS porcentaje_efectividad,
+                   CASE WHEN COUNT(ia.id) >= e.cupo_minimo THEN "Cumplido" ELSE "Pendiente" END AS cumplimiento_cupo_minimo
+            FROM eventos e
+            LEFT JOIN inscripciones_asistencia ia ON ia.evento_id = e.id';
     if (!empty($where)) {
         $sql .= ' WHERE ' . implode(' AND ', $where);
     }
-    $sql .= ' ORDER BY fecha_evento DESC, evento_id DESC';
+    $sql .= ' GROUP BY e.id, e.titulo, e.categoria, e.fecha_evento, e.hora_inicio, e.hora_fin,
+                       e.lugar_modalidad, e.ponentes, e.cupo_minimo, e.cupo_maximo, e.resumen,
+                       e.imagen_url, e.estado, e.fecha_creacion
+              ORDER BY e.fecha_evento DESC, e.id DESC';
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);

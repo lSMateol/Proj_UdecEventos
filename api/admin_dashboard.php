@@ -29,38 +29,38 @@ $categoriasValidas = [
 ];
 $estadosValidos = ['Activo', 'En Curso', 'Finalizado'];
 
-$whereEv = ["estado <> 'Eliminado'", "categoria NOT IN ('Noticia', 'Novedad')"];
-$wherePob = ["evento_estado <> 'Eliminado'", "evento_categoria NOT IN ('Noticia', 'Novedad')"];
+$whereEv = ["e.estado <> 'Eliminado'", "e.categoria NOT IN ('Noticia', 'Novedad')"];
+$wherePob = ["e.estado <> 'Eliminado'", "e.categoria NOT IN ('Noticia', 'Novedad')"];
 $params = [];
 
 if ($fechaInicio !== '') {
-    $whereEv[] = 'fecha_evento >= :fecha_inicio';
-    $wherePob[] = 'fecha_evento >= :fecha_inicio';
+    $whereEv[] = 'e.fecha_evento >= :fecha_inicio';
+    $wherePob[] = 'e.fecha_evento >= :fecha_inicio';
     $params[':fecha_inicio'] = $fechaInicio;
 }
 
 if ($fechaFin !== '') {
-    $whereEv[] = 'fecha_evento <= :fecha_fin';
-    $wherePob[] = 'fecha_evento <= :fecha_fin';
+    $whereEv[] = 'e.fecha_evento <= :fecha_fin';
+    $wherePob[] = 'e.fecha_evento <= :fecha_fin';
     $params[':fecha_fin'] = $fechaFin;
 }
 
 $categoriaValida = ($categoria !== '' && $categoria !== 'Todos' && in_array($categoria, $categoriasValidas, true));
 if ($categoriaValida) {
-    $whereEv[] = 'categoria = :categoria';
-    $wherePob[] = 'evento_categoria = :categoria';
+    $whereEv[] = 'e.categoria = :categoria';
+    $wherePob[] = 'e.categoria = :categoria';
     $params[':categoria'] = $categoria;
 }
 
 if ($eventoId > 0) {
-    $whereEv[] = 'evento_id = :evento_id';
-    $wherePob[] = 'evento_id = :evento_id';
+    $whereEv[] = 'e.id = :evento_id';
+    $wherePob[] = 'e.id = :evento_id';
     $params[':evento_id'] = $eventoId;
 }
 
 if ($estado !== '' && $estado !== 'Todos' && in_array($estado, $estadosValidos, true)) {
-    $whereEv[] = 'estado = :estado';
-    $wherePob[] = 'evento_estado = :estado';
+    $whereEv[] = 'e.estado = :estado';
+    $wherePob[] = 'e.estado = :estado';
     $params[':estado'] = $estado;
 }
 
@@ -78,7 +78,19 @@ $stmtCatalogo = $pdo->prepare($sqlCatalogo);
 $stmtCatalogo->execute($paramsCatalogo);
 $eventosCatalogo = $stmtCatalogo->fetchAll();
 
-// 1. KPIs globales y de ocupación/cumplimiento desde vw_resumen_eventos
+// Subconsulta base equivalente a vw_resumen_eventos (sin depender de vistas SQL)
+$subResumen = 'SELECT e.id AS evento_id, e.titulo, e.categoria, e.fecha_evento, e.estado,
+                      e.cupo_minimo, e.cupo_maximo,
+                      COUNT(ia.id) AS total_inscritos,
+                      COALESCE(SUM(CASE WHEN ia.estado_asistencia = "Confirmado" THEN 1 ELSE 0 END), 0) AS total_confirmados,
+                      ROUND(COALESCE((SUM(CASE WHEN ia.estado_asistencia = "Confirmado" THEN 1 ELSE 0 END) * 100.0) / NULLIF(COUNT(ia.id), 0), 0), 2) AS porcentaje_efectividad,
+                      CASE WHEN COUNT(ia.id) >= e.cupo_minimo THEN "Cumplido" ELSE "Pendiente" END AS cumplimiento_cupo_minimo
+               FROM eventos e
+               LEFT JOIN inscripciones_asistencia ia ON ia.evento_id = e.id
+               WHERE ' . implode(' AND ', $whereEv) . '
+               GROUP BY e.id, e.titulo, e.categoria, e.fecha_evento, e.estado, e.cupo_minimo, e.cupo_maximo';
+
+// 1. KPIs globales y de ocupación/cumplimiento
 $sqlKpi = 'SELECT
     COUNT(*) AS total_eventos,
     COALESCE(SUM(CASE WHEN estado = "Finalizado" THEN 1 ELSE 0 END), 0) AS total_eventos_realizados,
@@ -87,8 +99,7 @@ $sqlKpi = 'SELECT
     COALESCE(SUM(total_confirmados), 0) AS total_asistentes_confirmados,
     COALESCE(SUM(cupo_maximo), 0) AS total_cupo_maximo,
     COALESCE(SUM(CASE WHEN total_inscritos >= cupo_minimo THEN 1 ELSE 0 END), 0) AS eventos_cumplen_minimo
-FROM vw_resumen_eventos
-WHERE ' . implode(' AND ', $whereEv);
+FROM (' . $subResumen . ') AS res';
 
 $stmtKpi = $pdo->prepare($sqlKpi);
 $stmtKpi->execute($params);
@@ -111,8 +122,7 @@ $sqlCat = 'SELECT categoria,
                   COALESCE(SUM(total_inscritos), 0) AS inscritos,
                   COALESCE(SUM(total_confirmados), 0) AS confirmados,
                   GREATEST(0, COALESCE(SUM(total_inscritos - total_confirmados), 0)) AS no_asistieron
-           FROM vw_resumen_eventos
-           WHERE ' . implode(' AND ', $whereEv) . '
+           FROM (' . $subResumen . ') AS res
            GROUP BY categoria
            ORDER BY inscritos DESC';
 $stmtCat = $pdo->prepare($sqlCat);
@@ -120,22 +130,26 @@ $stmtCat->execute($params);
 $porCategoria = $stmtCat->fetchAll();
 
 // 3. Gráfico de dona: Distribución de asistentes por Rol
-$sqlRol = 'SELECT rol, COUNT(*) AS total
-           FROM vw_poblacion_eventos
+$sqlRol = 'SELECT p.rol, COUNT(*) AS total
+           FROM inscripciones_asistencia ia
+           INNER JOIN eventos e ON e.id = ia.evento_id
+           INNER JOIN participantes p ON p.id = ia.participante_id
            WHERE ' . implode(' AND ', $wherePob) . '
-           GROUP BY rol
+           GROUP BY p.rol
            ORDER BY total DESC';
 $stmtRol = $pdo->prepare($sqlRol);
 $stmtRol->execute($params);
 $porRol = $stmtRol->fetchAll();
 
 // 4. Gráfico horizontal: Top Programas Académicos (por asistentes confirmados)
-$sqlProg = 'SELECT programa_academico,
-                   COALESCE(SUM(CASE WHEN estado_asistencia = "Confirmado" THEN 1 ELSE 0 END), 0) AS confirmados,
+$sqlProg = 'SELECT p.programa_academico,
+                   COALESCE(SUM(CASE WHEN ia.estado_asistencia = "Confirmado" THEN 1 ELSE 0 END), 0) AS confirmados,
                    COUNT(*) AS inscritos
-            FROM vw_poblacion_eventos
+            FROM inscripciones_asistencia ia
+            INNER JOIN eventos e ON e.id = ia.evento_id
+            INNER JOIN participantes p ON p.id = ia.participante_id
             WHERE ' . implode(' AND ', $wherePob) . '
-            GROUP BY programa_academico
+            GROUP BY p.programa_academico
             ORDER BY confirmados DESC, inscritos DESC
             LIMIT 8';
 $stmtProg = $pdo->prepare($sqlProg);
@@ -146,8 +160,7 @@ $porPrograma = $stmtProg->fetchAll();
 $sqlTendencia = 'SELECT fecha_evento,
                         COALESCE(SUM(total_inscritos), 0) AS inscritos,
                         COALESCE(SUM(total_confirmados), 0) AS confirmados
-                 FROM vw_resumen_eventos
-                 WHERE ' . implode(' AND ', $whereEv) . '
+                 FROM (' . $subResumen . ') AS res
                  GROUP BY fecha_evento
                  ORDER BY fecha_evento ASC';
 $stmtTendencia = $pdo->prepare($sqlTendencia);
@@ -160,8 +173,7 @@ $sqlTopEventos = 'SELECT evento_id, titulo, categoria, estado, cupo_minimo, cupo
                          GREATEST(0, total_inscritos - total_confirmados) AS no_asistieron,
                          ROUND(COALESCE((total_inscritos * 100.0) / NULLIF(cupo_maximo, 0), 0), 1) AS porcentaje_ocupacion,
                          cumplimiento_cupo_minimo
-                  FROM vw_resumen_eventos
-                  WHERE ' . implode(' AND ', $whereEv) . '
+                  FROM (' . $subResumen . ') AS res
                   ORDER BY porcentaje_efectividad DESC, total_confirmados DESC';
 $stmtTopEventos = $pdo->prepare($sqlTopEventos);
 $stmtTopEventos->execute($params);

@@ -1,7 +1,7 @@
 <?php
 /**
  * API Pública de Eventos Académicos (Sin autenticación)
- * Consulta vw_resumen_eventos excluyendo registros con estado 'Eliminado'.
+ * Consulta directa sobre eventos e inscripciones_asistencia excluyendo estado 'Eliminado'.
  */
 
 declare(strict_types=1);
@@ -66,19 +66,19 @@ $tipo = trim((string)($_GET['tipo'] ?? 'actuales'));
 $categoria = trim((string)($_GET['categoria'] ?? 'Todos'));
 $q = trim((string)($_GET['q'] ?? ''));
 
-$where = ["estado <> 'Eliminado'"];
+$where = ["e.estado <> 'Eliminado'"];
 $params = [];
 
 if ($tipo === 'actuales') {
-    $where[] = "estado IN ('Activo', 'En Curso')";
-    $where[] = "categoria NOT IN ('Noticia', 'Novedad')";
+    $where[] = "e.estado IN ('Activo', 'En Curso')";
+    $where[] = "e.categoria NOT IN ('Noticia', 'Novedad')";
 } elseif ($tipo === 'pasados') {
-    $where[] = "estado = 'Finalizado'";
-    $where[] = "categoria NOT IN ('Noticia', 'Novedad')";
+    $where[] = "e.estado = 'Finalizado'";
+    $where[] = "e.categoria NOT IN ('Noticia', 'Novedad')";
 } elseif ($tipo === 'noticias') {
-    $where[] = "categoria = 'Noticia'";
+    $where[] = "e.categoria = 'Noticia'";
 } elseif ($tipo === 'novedades') {
-    $where[] = "categoria = 'Novedad'";
+    $where[] = "e.categoria = 'Novedad'";
 }
 
 $categoriasValidas = [
@@ -92,12 +92,12 @@ $categoriasValidas = [
 ];
 
 if ($categoria !== '' && $categoria !== 'Todos' && in_array($categoria, $categoriasValidas, true)) {
-    $where[] = 'categoria = :categoria';
+    $where[] = 'e.categoria = :categoria';
     $params[':categoria'] = $categoria;
 }
 
 if ($q !== '') {
-    $where[] = '(titulo LIKE :q1 OR resumen LIKE :q2 OR ponentes LIKE :q3 OR lugar_modalidad LIKE :q4 OR categoria LIKE :q5)';
+    $where[] = '(e.titulo LIKE :q1 OR e.resumen LIKE :q2 OR e.ponentes LIKE :q3 OR e.lugar_modalidad LIKE :q4 OR e.categoria LIKE :q5)';
     $like = '%' . $q . '%';
     $params[':q1'] = $like;
     $params[':q2'] = $like;
@@ -107,14 +107,21 @@ if ($q !== '') {
 }
 
 $orderBy = ($tipo === 'pasados')
-    ? 'fecha_evento DESC, hora_inicio DESC'
-    : 'FIELD(estado, "En Curso", "Activo", "Finalizado"), fecha_evento ASC, hora_inicio ASC';
+    ? 'e.fecha_evento DESC, e.hora_inicio DESC'
+    : 'FIELD(e.estado, "En Curso", "Activo", "Finalizado"), e.fecha_evento ASC, e.hora_inicio ASC';
 
-$sql = 'SELECT evento_id, titulo, categoria, fecha_evento, hora_inicio, hora_fin,
-               lugar_modalidad, ponentes, cupo_minimo, cupo_maximo, resumen,
-               imagen_url, estado, total_inscritos, total_confirmados, cupos_disponibles
-        FROM vw_resumen_eventos
+$sql = 'SELECT e.id AS evento_id, e.titulo, e.categoria, e.fecha_evento, e.hora_inicio, e.hora_fin,
+               e.lugar_modalidad, e.ponentes, e.cupo_minimo, e.cupo_maximo, e.resumen,
+               e.imagen_url, e.estado,
+               COUNT(ia.id) AS total_inscritos,
+               COALESCE(SUM(CASE WHEN ia.estado_asistencia = "Confirmado" THEN 1 ELSE 0 END), 0) AS total_confirmados,
+               GREATEST(0, CAST(e.cupo_maximo AS SIGNED) - COUNT(ia.id)) AS cupos_disponibles
+        FROM eventos e
+        LEFT JOIN inscripciones_asistencia ia ON ia.evento_id = e.id
         WHERE ' . implode(' AND ', $where) . '
+        GROUP BY e.id, e.titulo, e.categoria, e.fecha_evento, e.hora_inicio, e.hora_fin,
+                 e.lugar_modalidad, e.ponentes, e.cupo_minimo, e.cupo_maximo, e.resumen,
+                 e.imagen_url, e.estado, e.fecha_creacion
         ORDER BY ' . $orderBy;
 
 $stmt = $pdo->prepare($sql);

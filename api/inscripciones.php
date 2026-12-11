@@ -1,8 +1,8 @@
 <?php
 /**
  * API Pública de Inscripciones y Confirmación de Participación
- * POST action=inscribir -> Ejecuta el procedimiento almacenado sp_inscribir_participante
- * POST action=confirmar -> Marca asistencia como 'Confirmado' en inscripciones_asistencia
+ * POST action=inscribir -> Transacción PDO directa sobre eventos, participantes e inscripciones_asistencia
+ * POST action=confirmar -> Marca asistencia como 'Confirmado' en inscripciones_asistencia (ventana de 20 min)
  */
 
 declare(strict_types=1);
@@ -34,26 +34,107 @@ if ($action === 'inscribir') {
         jsonResponse(false, 'Complete todos los campos requeridos con un rol válido.', null, 400);
     }
 
+    $identificacion = substr($identificacion, 0, 80);
+    $nombreCompleto = substr($nombreCompleto, 0, 150);
+    $programa = substr($programa, 0, 150);
+
     try {
-        $stmt = $pdo->prepare(
-            'CALL sp_inscribir_participante(:evento_id, :identificacion, :nombre, :programa, :rol, @p_codigo, @p_mensaje)'
+        $pdo->beginTransaction();
+
+        // a) Consultar estado y cupo_maximo del evento
+        $evStmt = $pdo->prepare('SELECT estado, cupo_maximo FROM eventos WHERE id = :id LIMIT 1 FOR UPDATE');
+        $evStmt->execute([':id' => $eventoId]);
+        $evento = $evStmt->fetch();
+
+        if (!$evento) {
+            $pdo->rollBack();
+            jsonResponse(false, 'El evento seleccionado no existe.', ['evento_id' => $eventoId], 404);
+        }
+
+        // b) Verificar que estado esté en ('Activo', 'En Curso')
+        if (!in_array($evento['estado'], ['Activo', 'En Curso'], true)) {
+            $pdo->rollBack();
+            jsonResponse(false, 'Las inscripciones no están habilitadas para este estado de evento.', ['evento_id' => $eventoId], 400);
+        }
+
+        $cupoMaximo = (int)$evento['cupo_maximo'];
+
+        // c) Contar los inscritos actuales del evento
+        $cntStmt = $pdo->prepare('SELECT COUNT(*) FROM inscripciones_asistencia WHERE evento_id = :evento_id');
+        $cntStmt->execute([':evento_id' => $eventoId]);
+        $totalInscritos = (int)$cntStmt->fetchColumn();
+
+        // d) Buscar participante por identificacion; insertar o actualizar
+        $partStmt = $pdo->prepare('SELECT id FROM participantes WHERE identificacion = :identificacion LIMIT 1');
+        $partStmt->execute([':identificacion' => $identificacion]);
+        $participanteId = $partStmt->fetchColumn();
+
+        if ($participanteId === false) {
+            $insPartStmt = $pdo->prepare(
+                'INSERT INTO participantes (identificacion, nombre_completo, programa_academico, rol)
+                 VALUES (:identificacion, :nombre, :programa, :rol)'
+            );
+            $insPartStmt->execute([
+                ':identificacion' => $identificacion,
+                ':nombre'         => $nombreCompleto,
+                ':programa'       => $programa,
+                ':rol'            => $rol,
+            ]);
+            $participanteId = (int)$pdo->lastInsertId();
+        } else {
+            $participanteId = (int)$participanteId;
+            $updPartStmt = $pdo->prepare(
+                'UPDATE participantes
+                 SET nombre_completo = :nombre,
+                     programa_academico = :programa,
+                     rol = :rol
+                 WHERE id = :id'
+            );
+            $updPartStmt->execute([
+                ':nombre'   => $nombreCompleto,
+                ':programa' => $programa,
+                ':rol'      => $rol,
+                ':id'       => $participanteId,
+            ]);
+        }
+
+        // e) Verificar si ya existe inscripción para (evento_id, participante_id)
+        $dupStmt = $pdo->prepare(
+            'SELECT COUNT(*) FROM inscripciones_asistencia
+             WHERE evento_id = :evento_id AND participante_id = :participante_id'
         );
-        $stmt->execute([
-            ':evento_id'      => $eventoId,
-            ':identificacion' => substr($identificacion, 0, 80),
-            ':nombre'         => substr($nombreCompleto, 0, 150),
-            ':programa'       => substr($programa, 0, 150),
-            ':rol'            => $rol,
+        $dupStmt->execute([
+            ':evento_id'       => $eventoId,
+            ':participante_id' => $participanteId,
         ]);
-        $stmt->closeCursor();
+        if ((int)$dupStmt->fetchColumn() > 0) {
+            $pdo->rollBack();
+            jsonResponse(false, 'Ya te encuentras inscrito en este evento con esta identificación.', ['evento_id' => $eventoId], 409);
+        }
 
-        $res = $pdo->query('SELECT @p_codigo AS codigo, @p_mensaje AS mensaje')->fetch();
-        $codigo = (int)($res['codigo'] ?? 500);
-        $mensaje = (string)($res['mensaje'] ?? 'Error al procesar inscripción.');
+        // f) Verificar si total_inscritos >= cupo_maximo
+        if ($totalInscritos >= $cupoMaximo) {
+            $pdo->rollBack();
+            jsonResponse(false, 'Lo sentimos, este evento ya alcanzó su cupo máximo.', ['evento_id' => $eventoId], 400);
+        }
 
-        jsonResponse($codigo === 200, $mensaje, ['evento_id' => $eventoId], $codigo);
+        // g) Insertar en inscripciones_asistencia y hacer commit
+        $insStmt = $pdo->prepare(
+            'INSERT INTO inscripciones_asistencia (evento_id, participante_id, estado_asistencia)
+             VALUES (:evento_id, :participante_id, "Inscrito")'
+        );
+        $insStmt->execute([
+            ':evento_id'       => $eventoId,
+            ':participante_id' => $participanteId,
+        ]);
+
+        $pdo->commit();
+        jsonResponse(true, 'Inscripción registrada exitosamente.', ['evento_id' => $eventoId], 200);
     } catch (PDOException $e) {
-        jsonResponse(false, 'Error interno al procesar la inscripción.', null, 500);
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        jsonResponse(false, 'Error interno al procesar la inscripción en la base de datos.', null, 500);
     }
 }
 
